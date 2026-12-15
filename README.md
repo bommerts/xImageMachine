@@ -25,10 +25,12 @@ The `.s` files contain x86-64 instruction bytes, labels, data and Windows unwind
 
 The Windows UI, codecs and other modules were translated once from xImage revision `a631b52` with LLVM. The entry point, message loop, image buffers, transformations, color effects, histogram, undo history and thumbnail reordering were written directly for x64. The build uses only this folder's sources, the assembler, resource tools, linker and platform libraries. It does not compile the original C or load another copy of xImage.
 
+Grayscale and sepia process eight pixels at once with AVX-512F and AVX2, four with AVX2 alone, or two with SSE2. Windows reports which instructions are available. For images of at least 1,048,576 pixels the caller shares the work with up to seven Windows thread pool callbacks. All paths preserve alpha and use the same double-precision rounding as the C edition.
+
 | Start here | Contents |
 | --- | --- |
 | `src/startup.s`, `src/main.s` | Startup, message loop, browser and keyboard commands |
-| `src/pixels.s`, `src/effects.s`, `src/history.s` | Image memory, SSE2 pixel operations, nearest-neighbor sampling, histogram and undo |
+| `src/pixels.s`, `src/effects.s`, `src/history.s` | Image memory, vectorized pixel operations, nearest-neighbor sampling, histogram and undo |
 | `src/img_core.s`, `src/img_edit.s`, `src/psd_codec.s` | Loading, export, resampling, drawing and filters |
 | `src/ui_*.s`, `src/xImageMachine.rc` | Viewer, dialogs, menus and window resources |
 | `tests.s` | Windows regressions and exact pixel comparisons |

@@ -9390,6 +9390,75 @@ machine_regression:
     .byte 0x48,0x83,0xc6,0x30                  # add rsi,48
     .byte 0x48,0x83,0x3e,0x00                  # cmp qword ptr [rsi],0
     .byte 0x0f,0x85 ; .long .Lcase-.-4          # jne .Lcase
+    # Repeat a 15-pixel row across two complete worker spans plus 119 pixels.
+    # This exercises the 8, 4, 2 and 1 pixel paths on capable hardware.
+    # The source must survive grayscale unchanged for the following sepia test.
+    .byte 0xb9,0x0f,0x00,0x00,0x00             # mov ecx,15
+    .byte 0xba,0x19,0x11,0x01,0x00             # mov edx,69913
+    .byte 0xe8 ; .long ximg_create_uninit-.-4  # call ximg_create_uninit
+    .byte 0x48,0x89,0x44,0x24,0x20             # mov [rsp+32],rax
+    .byte 0x48,0x85,0xc0                       # test rax,rax
+    je .LbadShadeInput
+    .byte 0x48,0x8b,0x78,0x10                  # mov rdi,[rax+16]
+    .byte 0xba,0x19,0x11,0x01,0x00             # mov edx,69913
+.LfillShades:
+    .byte 0x48,0x8d,0x35 ; .long .LshadeSamples-.-4 # lea rsi,[rip+.LshadeSamples]
+    .byte 0xb9,0x0f,0x00,0x00,0x00             # mov ecx,15
+    .byte 0xf3,0xa5                            # rep movsd
+    .byte 0xff,0xca                            # dec edx
+    jne .LfillShades
+    .byte 0x31,0xdb                            # xor ebx,ebx
+.LcheckShades:
+    .byte 0xff,0x05 ; .long g_tests_run-.-4    # inc dword ptr [rip+g_tests_run]
+    .byte 0x48,0x8b,0x4c,0x24,0x20             # mov rcx,[rsp+32]
+    .byte 0x89,0xda                            # mov edx,ebx
+    .byte 0xe8 ; .long xedit_color_effect-.-4  # call xedit_color_effect
+    .byte 0x48,0x89,0x44,0x24,0x28             # mov [rsp+40],rax
+    .byte 0x48,0x85,0xc0                       # test rax,rax
+    je .LbadShade
+    .byte 0x83,0x38,0x0f                       # cmp dword ptr [rax],15
+    jne .LbadShade
+    .byte 0x81,0x78,0x04,0x19,0x11,0x01,0x00   # cmp dword ptr [rax+4],69913
+    jne .LbadShade
+    .byte 0x83,0x78,0x08,0x3c                  # cmp dword ptr [rax+8],60
+    jne .LbadShade
+    .byte 0x48,0x8b,0x78,0x10                  # mov rdi,[rax+16]
+    .byte 0x4c,0x8d,0x05 ; .long .LsampleGray-.-4 # lea r8,[rip+.LsampleGray]
+    .byte 0x4c,0x8d,0x0d ; .long .LsampleSepia-.-4 # lea r9,[rip+.LsampleSepia]
+    .byte 0x85,0xdb                            # test ebx,ebx
+    .byte 0x4d,0x0f,0x45,0xc1                  # cmovne r8,r9
+    .byte 0xba,0x19,0x11,0x01,0x00             # mov edx,69913
+.LcompareShades:
+    .byte 0x4c,0x89,0xc6                       # mov rsi,r8
+    .byte 0xb9,0x0f,0x00,0x00,0x00             # mov ecx,15
+    .byte 0xf3,0xa7                            # repe cmpsd
+    jne .LbadShade
+    .byte 0xff,0xca                            # dec edx
+    jne .LcompareShades
+    jmp .LfreeShade
+.LbadShade:
+    .byte 0xff,0x05 ; .long g_tests_failed-.-4 # inc dword ptr [rip+g_tests_failed]
+    .byte 0x48,0x8d,0x0d ; .long .LwrongPixels-.-4 # lea rcx,[rip+.LwrongPixels]
+    .byte 0x48,0x8d,0x15 ; .long .Lname_gray-.-4 # lea rdx,[rip+.Lname_gray]
+    .byte 0x4c,0x8d,0x05 ; .long .Lname_sepia-.-4 # lea r8,[rip+.Lname_sepia]
+    .byte 0x85,0xdb                            # test ebx,ebx
+    .byte 0x49,0x0f,0x45,0xd0                  # cmovne rdx,r8
+    .byte 0xe8 ; .long printf-.-4              # call printf
+.LfreeShade:
+    .byte 0x48,0x8b,0x4c,0x24,0x28             # mov rcx,[rsp+40]
+    .byte 0xe8 ; .long ximg_free-.-4           # call ximg_free
+    .byte 0xff,0xc3                            # inc ebx
+    .byte 0x83,0xfb,0x02                       # cmp ebx,2
+    jb .LcheckShades
+    .byte 0x48,0x8b,0x4c,0x24,0x20             # mov rcx,[rsp+32]
+    .byte 0xe8 ; .long ximg_free-.-4           # call ximg_free
+    jmp .LafterShades
+.LbadShadeInput:
+    .byte 0xff,0x05 ; .long g_tests_failed-.-4 # inc dword ptr [rip+g_tests_failed]
+    .byte 0x48,0x8d,0x0d ; .long .LwrongPixels-.-4 # lea rcx,[rip+.LwrongPixels]
+    .byte 0x48,0x8d,0x15 ; .long .LshadeInputName-.-4 # lea rdx,[rip+.LshadeInputName]
+    .byte 0xe8 ; .long printf-.-4              # call printf
+.LafterShades:
     # Test both endpoints of the 24-bit bitset. Alpha does not affect RGB.
     .byte 0xff,0x05 ; .long g_tests_run-.-4    # inc dword ptr [rip+g_tests_run]
     .byte 0x48,0x8d,0x35 ; .long .LtestHistogram-.-4 # lea rsi,[rip+.LtestHistogram]
@@ -9671,6 +9740,22 @@ machine_regression:
     .asciz "gray"
 .Lname_sepia:
     .asciz "sepia"
+.LshadeInputName:
+    .asciz "large color test allocation"
+    # C reference vectors include rounding ties, saturation and mixed alpha.
+    .p2align 2
+.LshadeSamples:
+    .long 0x00140810,0x01ff0000,0x2400ff00,0x450000ff,0x661ba024
+    .long 0x801c1406,0x9315b0e3,0xfeffffff,0x00ffffff,0xff000000
+    .long 0xfedcf6be,0xd51e4912,0x99380605,0x7f15b106,0xff14424d
+.LsampleGray:
+    .long 0x000c0c0c,0x014c4c4c,0x24969696,0x451d1d1d,0x666a6a6a
+    .long 0x80151515,0x93878787,0xfeffffff,0x00ffffff,0xff000000
+    .long 0xfee8e8e8,0xd5363636,0x99151515,0x7f6f6f6f,0xff353535
+.LsampleSepia:
+    .long 0x00110f0c,0x01645945,0x24c4af88,0x45302b21,0x668c7d61
+    .long 0x801c1813,0x93baa681,0xfeffffef,0x00ffffef,0xff000000
+    .long 0xfeffffd8,0xd5474031,0x991c1813,0x7f918265,0xff494133
 .Lname_negative:
     .asciz "negative"
 .Lname_color:
