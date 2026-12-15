@@ -1,0 +1,16 @@
+.build-*/
+.vs/
+*.exe
+*.obj
+*.res
+*.pdb
+*.ilk
+*.user
+portable.txt
+PortableData/
+xImageMachine.portable
+xImage.ini
+xImage_meta.ini
+xImage_meta.db
+xImage_meta.sqlite*
+thumbcache/
